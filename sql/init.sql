@@ -76,9 +76,9 @@ CREATE TABLE IF NOT EXISTS chunk (
 CREATE TABLE IF NOT EXISTS question (
     id              BIGINT        NOT NULL AUTO_INCREMENT COMMENT '题目ID',
     course_id       BIGINT        NOT NULL                COMMENT '所属课程ID',
-    type            VARCHAR(20)   NOT NULL                COMMENT '题型：single_choice 单选 / short_answer 简答',
+    type            VARCHAR(20)   NOT NULL                COMMENT '题型：single_choice 判断式单选',
     stem            TEXT          NOT NULL                COMMENT '题干',
-    options         VARCHAR(1000)                         COMMENT '选项（JSON 数组字符串，仅选择题有值）',
+    options         VARCHAR(1000)                         COMMENT '选项（JSON 数组字符串）',
     answer          VARCHAR(500)  NOT NULL                COMMENT '参考答案',
     key_points      VARCHAR(1000)                         COMMENT '评分要点（批改时逐条比对用）',
     source_chunk_id BIGINT                                COMMENT '来源分块ID（批改引用的依据）',

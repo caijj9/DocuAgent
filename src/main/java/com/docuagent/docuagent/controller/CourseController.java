@@ -27,8 +27,7 @@ import java.util.List;
 @RequestMapping("/course")
 public class CourseController {
 
-    @Autowired
-    private CourseMapper courseMapper;
+    @Autowired private CourseMapper courseMapper;
 
     /**
      * 建课程。同名课程不允许重复建 —— 否则会造出「编译原理」和「编译原理 」这种废数据。
@@ -36,11 +35,12 @@ public class CourseController {
      * @return 新课程的 id（前端拿到后就能用它传课件了）
      */
     @PostMapping
-    public Result<Long> create(@RequestParam String name,
-                               @RequestParam(required = false) String description) {
+    public Result<Long> create(
+            @RequestParam String name, @RequestParam(required = false) String description) {
 
-        Long dup = courseMapper.selectCount(
-                new LambdaQueryWrapper<Course>().eq(Course::getName, name));
+        Long dup =
+                courseMapper.selectCount(
+                        new LambdaQueryWrapper<Course>().eq(Course::getName, name));
         if (dup != null && dup > 0) {
             throw new BizException(CodeEnum.COURSE_ALREADY_EXISTS);
         }
@@ -48,7 +48,7 @@ public class CourseController {
         Course course = new Course();
         course.setName(name);
         course.setDescription(description);
-        courseMapper.insert(course);      // id 会被回填
+        courseMapper.insert(course); // id 会被回填
 
         return Result.success(course.getId());
     }

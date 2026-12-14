@@ -13,17 +13,18 @@ import java.util.List;
 @RestController
 public class HelloController {
 
-    @Autowired
-    private SimpleChunker simpleChunker;
+    @Autowired private SimpleChunker simpleChunker;
 
     @GetMapping("/hello")
     public Result<String> hello() {
         return new Result<>(0, "成功", "DocuAgent 已启动");
     }
+
     @GetMapping("/test-error")
     public Result<Void> testError() {
         throw new BizException(CodeEnum.COURSE_NOT_FOUND);
     }
+
     @GetMapping("/test-500")
     public Result<Void> test500() {
         throw new RuntimeException("故意抛一个非业务异常");
@@ -35,5 +36,4 @@ public class HelloController {
         String text = "数据库系统由数据库、数据库管理系统、应用程序和数据库管理员组成";
         return Result.success(simpleChunker.split(text));
     }
-
 }

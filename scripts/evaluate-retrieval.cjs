@@ -13,11 +13,13 @@ const allQuestions = JSON.parse(block[1]);
 const ids = option('ids', '').split(',').filter(Boolean);
 const questions = ids.length ? allQuestions.filter(q => ids.includes(q.id)) : allQuestions;
 const phases = [
-  { name: 'vector', parameters: { mode: 'vector', fusion: false, rerank: false } },
-  { name: 'fusion', parameters: { mode: 'both', fusion: true, rerank: false } },
-  { name: 'rerank', parameters: { mode: 'both', fusion: true, rerank: true } },
+  { name: 'vector', parameters: { mode: 'vector', fusion: false } },
+  { name: 'fusion', parameters: { mode: 'both', fusion: true } },
 ];
-const selected = option('phases', 'vector,fusion,rerank').split(',');
+const selected = option('phases', 'vector,fusion').split(',');
+if (selected.some(name => !phases.some(phase => phase.name === name))) {
+  throw new Error('评测阶段只支持 vector 和 fusion');
+}
 const normalize = value => value.replace(/\s+/g, '').toLowerCase();
 const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
 const directory = path.join(root, 'eval/runs', timestamp);
@@ -67,8 +69,8 @@ function render() {
     '评测集 SHA256：`' + crypto.createHash('sha256').update(source).digest('hex') + '`', '',
     '共15题：7道可回答检索题、3道无答案、3道空课程隔离、2道追问。拒答和会话尚未实现，分别标记待验，不算通过。',
     'top3 相关性根据固定原文锚点自动判断，仅作检索代理指标；不能证明答案质量。跨文档题要求所有来源证据都进入top5。',
-    '向量、RRF、模型相关性分的量纲不同，禁止比较三列原始分数的大小。评分成本未从供应商账单核实，不填造估算值。', '',
-    '|题目|类型|仅向量|融合后|重排后|', '|---|---|---|---|---|'];
+    '向量相似度和 RRF 分数的量纲不同，分别对照各自的结果顺序。', '',
+    '|题目|类型|仅向量|融合后|', '|---|---|---|---|'];
   for (const q of questions) {
     const cells = phases.map(p => {
       const r = results.find(row => row.id === q.id && row.phase === p.name);
@@ -97,7 +99,6 @@ async function main() {
   }
   const markdown=render();
   fs.writeFileSync(path.join(directory,'baseline.md'),markdown);
-  if (!ids.length && selected.length === 3) fs.writeFileSync(path.join(root,'eval/baseline-v1.md'),markdown);
   fs.writeFileSync(path.join(directory,'summary.json'),JSON.stringify(selected.map(summary),null,2));
   const csv=['id,type,phase,verdict,top1Score,elapsedMs',...results.map(r=>[r.id,r.type,r.phase,r.verdict,r.top1Score??'',r.elapsedMs].join(','))].join('\n');
   fs.writeFileSync(path.join(directory,'results.csv'),csv);

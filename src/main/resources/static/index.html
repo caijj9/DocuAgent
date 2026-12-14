@@ -1,31 +1,195 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>DocuAgent · 课程资料学习助手</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>DocuAgent · 课程资料学习助手</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
 <body>
-<aside class="sidebar">
-  <a class="brand" href="/" aria-label="DocuAgent 首页"><span class="brand-mark">D<span>✦</span></span><span>DocuAgent<small>让每个答案，都有出处</small></span></a>
-  <div class="course-block"><label for="courseSelect">当前课程</label><select id="courseSelect" aria-label="当前课程"><option>正在加载课程…</option></select><button id="createCourse" class="subtle">＋ 创建课程</button></div>
-  <nav aria-label="功能导航">
-    <button class="nav active" data-view="chat"><span>◌</span>学习问答</button>
-    <button class="nav" data-view="practice"><span>▤</span>课件练习</button>
-    <button class="nav" data-view="wrong"><span>☆</span>错题与收藏</button>
-    <button class="nav" data-view="materials"><span>▱</span>课程资料 <b id="documentCount">0</b></button>
-  </nav>
-  <div class="sidebar-note"><span class="status-dot"></span>依据当前课程资料回答<p>上传课件，开始一次有依据的学习。</p></div>
-</aside>
-<main>
-  <header class="topbar"><div><span id="courseName">选择一门课程</span><span class="separator">/</span><span id="viewName">学习问答</span></div><span class="local-badge">个人学习空间</span></header>
-  <section id="chatView" class="view active chat-view" aria-label="学习问答">
-    <div class="chat-toolbar"><div class="segmented"><button class="selected" id="qaMode">课件答疑</button><button id="agentMode">学习助手</button></div><button class="subtle" id="newSession">＋ 新对话</button></div>
-    <div id="messages" class="messages" aria-live="polite">
-      <div id="welcome" class="welcome"><div class="welcome-icon">✦</div><span class="eyebrow">YOUR COURSE COMPANION</span><h1>从一个问题，<br>读懂你的课件。</h1><p>答案附上原文引用，知识点可以继续追问。<br>资料没有给出的内容，会明确告诉你。</p><div class="suggestions"><button data-question="词法分析器读入什么、输出什么？">词法分析器的作用 <span>↗</span></button><button data-question="上下文无关文法包含哪四个部分？">理解课件中的概念 <span>↗</span></button></div><button class="text-button" id="welcomeUpload">还没有资料？先上传一份课件 →</button></div>
+<a class="skip-link" href="#main">跳到主要内容</a>
+<header class="site-header">
+  <div class="header-inner">
+    <button class="brand" type="button" data-view="chat" aria-label="DocuAgent 首页">
+      <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="/icons.svg#book"></use></svg></span>
+      <span>DocuAgent</span>
+      <span class="brand-description">课程学习助手</span>
+    </button>
+    <nav class="primary-nav" aria-label="主导航">
+      <button class="nav active" type="button" data-view="chat" aria-current="page">
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#chat"></use></svg><span>学习问答</span>
+      </button>
+      <button class="nav" type="button" data-view="practice">
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#practice"></use></svg><span>课件练习</span>
+      </button>
+      <button class="nav" type="button" data-view="wrong">
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#bookmark"></use></svg><span>错题与收藏</span>
+      </button>
+      <button class="nav" type="button" data-view="materials">
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#folder"></use></svg><span>课程资料</span>
+      </button>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-button" type="button" id="themeToggle" aria-label="切换外观" title="切换外观">
+        <svg class="icon theme-light" aria-hidden="true"><use href="/icons.svg#sun"></use></svg>
+        <svg class="icon theme-dark" aria-hidden="true"><use href="/icons.svg#moon"></use></svg>
+      </button>
+      <button class="primary" type="button" id="createCourse" aria-label="创建课程">
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"></use></svg><span>创建课程</span>
+      </button>
     </div>
-    <div class="composer-wrap"><form id="chatForm" class="composer"><label class="sr-only" for="questionInput">输入问题</label><textarea id="questionInput" rows="2" maxlength="1000" placeholder="问问当前课程的知识点，也可以继续追问…"></textarea><div class="composer-actions"><span id="composerHint">回答核对依据后，将逐字显示</span><button type="button" id="cancelAnswer" class="subtle" hidden>停止</button><button type="submit" id="sendButton" class="primary">发送 <span>↑</span></button></div></form><p class="composer-note">自动生成的解释和题目，请结合原课件核对。</p></div>
+  </div>
+</header>
+
+<main id="main" class="workspace" tabindex="-1">
+  <div class="workspace-bar">
+    <div class="course-field">
+      <label for="courseSelect">当前课程</label>
+      <select id="courseSelect"><option value="">正在加载课程…</option></select>
+    </div>
+    <span class="course-count"><svg class="icon" aria-hidden="true"><use href="/icons.svg#file"></use></svg>可用课件 <b id="documentCount">0</b> 份</span>
+  </div>
+
+  <section id="chatView" class="view active chat-view" aria-labelledby="chatHeading">
+    <div class="page-heading">
+      <h1 id="chatHeading">学习问答</h1>
+      <p>从课程资料找答案，点击引用查看课件原文。</p>
+    </div>
+    <div class="chat-panel panel">
+      <div class="chat-toolbar">
+        <div class="segmented" role="group" aria-label="对话模式">
+          <button class="selected" type="button" id="qaMode" aria-pressed="true">课件答疑</button>
+          <button type="button" id="agentMode" aria-pressed="false">学习助手</button>
+        </div>
+        <div class="session-history">
+          <label for="sessionSelect">历史对话</label>
+          <select id="sessionSelect" disabled>
+            <option value="">请先选择课程</option>
+          </select>
+          <button class="subtle" type="button" id="retrySessions" hidden>重试</button>
+          <span id="sessionStatus" class="sr-only" role="status"></span>
+        </div>
+        <button class="secondary" type="button" id="newSession">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"></use></svg>新对话
+        </button>
+      </div>
+      <div id="messages" class="messages" role="log" aria-label="对话消息" aria-live="polite">
+        <div id="welcome" class="welcome">
+          <div class="welcome-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#chat"></use></svg></div>
+          <h2 id="welcomeTitle">开始一段学习对话</h2>
+          <p id="welcomeDescription">问一个知识点，或继续追问课件中的细节。</p>
+          <div class="suggestions" hidden>
+            <button type="button" class="suggestion" data-question="词法分析器读入什么、输出什么？">
+              词法分析器的作用 <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-up-right"></use></svg>
+            </button>
+            <button type="button" class="suggestion" data-question="上下文无关文法包含哪四个部分？">
+              上下文无关文法的组成 <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-up-right"></use></svg>
+            </button>
+          </div>
+          <button class="subtle" type="button" id="welcomeUpload">管理课程资料</button>
+        </div>
+      </div>
+      <div class="composer-wrap">
+        <form id="chatForm" class="composer">
+          <label class="sr-only" for="questionInput">输入问题</label>
+          <textarea id="questionInput" rows="3" maxlength="1000" placeholder="问问当前课程的知识点…"></textarea>
+          <div class="composer-actions">
+            <span id="composerHint">Enter 发送，Shift + Enter 换行</span>
+            <button type="button" id="cancelAnswer" class="secondary" hidden>停止</button>
+            <button type="submit" id="sendButton" class="primary">
+              发送 <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-up"></use></svg>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </section>
-  <section id="practiceView" class="view content-view" aria-label="课件练习"><div class="page-heading"><span class="eyebrow">PRACTICE WITH YOUR NOTES</span><h1>把理解，变成掌握。</h1><p>根据当前课程资料出题，提交后查看得分和遗漏要点。</p></div><form id="generateForm" class="panel generate-form"><div><label for="topicInput">练习知识点</label><input id="topicInput" maxlength="200" placeholder="例如：词法分析器的作用"></div><div><label for="questionType">题型</label><select id="questionType"><option value="mixed">混合练习</option><option value="single_choice">判断式单选</option><option value="short_answer">简答题</option></select></div><div><label for="questionCount">数量</label><input id="questionCount" type="number" min="1" max="10" value="3"></div><button id="generateButton" class="primary">生成练习</button><p id="generateStatus" class="form-status" role="status"></p></form><div id="questionList" class="question-list"><div class="empty-state">还没有练习题。选一个知识点，开始检验自己的理解。</div></div></section>
-  <section id="wrongView" class="view content-view" aria-label="错题与收藏"><div class="page-heading"><span class="eyebrow">LEARN FROM EVERY ATTEMPT</span><h1>把薄弱点，留给下次进步。</h1><p>答错会自动记录；手动收藏不会增加答错次数。</p></div><div class="section-actions"><span id="wrongSummary">当前课程</span><button class="secondary" id="refreshWrong">刷新记录</button></div><div id="wrongList" class="question-list"></div></section>
-  <section id="materialsView" class="view content-view" aria-label="课程资料"><div class="page-heading"><span class="eyebrow">YOUR KNOWLEDGE STARTS HERE</span><h1>资料在这里，答案有来处。</h1><p>每门课程单独管理资料，提问时只使用当前课程的内容。</p></div><form id="uploadForm" class="upload-area"><div class="upload-symbol">↥</div><h2>添加一份课程资料</h2><p>支持 PDF、Word、PPT 和 TXT，单文件不超过 50 MB。</p><label class="file-picker" for="uploadFile">选择课件<input id="uploadFile" name="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.txt" required></label><span id="chosenFile">尚未选择文件</span><button class="primary" id="uploadButton">上传并处理</button><p id="uploadStatus" class="form-status" role="status"></p></form><div class="section-actions"><h2>已添加的资料</h2><button class="subtle" id="refreshDocuments">刷新</button></div><div id="documentList" class="document-list"></div></section>
+
+  <section id="practiceView" class="view content-view" aria-labelledby="practiceHeading">
+    <div class="page-heading">
+      <h1 id="practiceHeading">课件练习</h1>
+      <p>按当前课程资料生成判断式单选题，提交后查看得分。</p>
+    </div>
+    <form id="generateForm" class="panel generate-form">
+      <div class="field">
+        <label for="topicInput">练习知识点</label>
+        <input id="topicInput" maxlength="200" placeholder="例如：词法分析器的作用">
+      </div>
+      <div class="field">
+        <label for="questionCount">数量</label>
+        <input id="questionCount" type="number" min="1" max="10" value="3">
+      </div>
+      <button id="generateButton" class="primary">生成练习</button>
+      <p id="generateStatus" class="form-status" role="status"></p>
+    </form>
+    <div id="questionList" class="question-list"></div>
+  </section>
+
+  <section id="wrongView" class="view content-view" aria-labelledby="wrongHeading">
+    <div class="page-heading">
+      <h1 id="wrongHeading">错题与收藏</h1>
+      <p>回顾最近作答，挑出需要巩固的题目再练一次。</p>
+    </div>
+    <div class="section-actions">
+      <h2 id="wrongSummary">当前课程</h2>
+      <button class="secondary" type="button" id="refreshWrong">
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#refresh"></use></svg>刷新记录
+      </button>
+    </div>
+    <div id="wrongList" class="question-list"></div>
+  </section>
+
+  <section id="materialsView" class="view content-view" aria-labelledby="materialsHeading">
+    <div class="page-heading">
+      <h1 id="materialsHeading">课程资料</h1>
+      <p>管理当前课程的课件，为问答和练习提供依据。</p>
+    </div>
+    <form id="uploadForm" class="panel upload-area">
+      <div class="upload-symbol"><svg class="icon" aria-hidden="true"><use href="/icons.svg#upload"></use></svg></div>
+      <div class="upload-description">
+        <h2>添加课件</h2>
+        <p>支持 PDF、Word、PPT 和 TXT，单文件不超过 50 MB。</p>
+      </div>
+      <div class="upload-controls">
+        <label class="file-picker secondary" for="uploadFile">
+          选择文件
+          <input id="uploadFile" name="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.txt" required>
+        </label>
+        <span id="chosenFile">尚未选择文件</span>
+        <button class="primary" id="uploadButton">上传并处理</button>
+      </div>
+      <p id="uploadStatus" class="form-status" role="status"></p>
+    </form>
+    <div class="section-actions">
+      <h2>已添加的资料</h2>
+      <button class="secondary" type="button" id="refreshDocuments">
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#refresh"></use></svg>刷新
+      </button>
+    </div>
+    <div id="documentList" class="document-list"></div>
+  </section>
 </main>
-<dialog id="courseDialog"><form id="courseForm"><span class="eyebrow">A NEW SUBJECT</span><h2>创建课程</h2><label for="newCourseName">课程名称</label><input id="newCourseName" maxlength="100" required placeholder="例如：编译原理"><label for="newCourseDescription">课程介绍（可选）</label><textarea id="newCourseDescription" maxlength="500" rows="3" placeholder="这门课主要学习什么？"></textarea><div class="dialog-actions"><button type="button" class="secondary" id="closeCourseDialog">取消</button><button class="primary">创建</button></div></form></dialog>
-<div id="toast" class="toast" role="alert" hidden></div>
-</body></html>
+
+<dialog id="courseDialog" aria-labelledby="courseDialogTitle">
+  <form id="courseForm">
+    <h2 id="courseDialogTitle">创建课程</h2>
+    <div class="field">
+      <label for="newCourseName">课程名称</label>
+      <input id="newCourseName" maxlength="100" required placeholder="例如：编译原理" autofocus>
+    </div>
+    <div class="field">
+      <label for="newCourseDescription">课程介绍 <span class="muted">（可选）</span></label>
+      <textarea id="newCourseDescription" maxlength="500" rows="3" placeholder="这门课主要学习什么？"></textarea>
+    </div>
+    <p id="courseError" class="form-status error-text" role="status"></p>
+    <div class="dialog-actions">
+      <button type="button" class="secondary" id="closeCourseDialog">取消</button>
+      <button class="primary">创建</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

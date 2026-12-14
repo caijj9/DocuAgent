@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 public class Chunk {
     @TableId(type = IdType.AUTO)
     private Long id;
+
     private Long documentId;
     private Integer chunkIndex;
     private String content;

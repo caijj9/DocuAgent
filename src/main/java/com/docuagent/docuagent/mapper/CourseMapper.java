@@ -5,5 +5,4 @@ import com.docuagent.docuagent.entity.Course;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
-public interface CourseMapper extends BaseMapper<Course> {
-}
+public interface CourseMapper extends BaseMapper<Course> {}

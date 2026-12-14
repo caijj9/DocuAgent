@@ -85,7 +85,7 @@ erDiagram
 |---|---|---|
 | `id` | BIGINT PK AUTO_INCREMENT | 题目ID |
 | `course_id` | BIGINT → `course.id` | 所属课程 |
-| `type` | VARCHAR(20) | `single_choice` / `short_answer` |
+| `type` | VARCHAR(20) | `single_choice` |
 | `stem` | TEXT | 题干 |
 | `options` | VARCHAR(1000) | 选项（JSON 数组字符串，仅选择题）|
 | `answer` | VARCHAR(500) | 参考答案 |

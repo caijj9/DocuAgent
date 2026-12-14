@@ -1,10 +1,12 @@
 // 仅创建docuagent_eval_*实验库和data/eval下的独立索引，不清理原库、原文件或原索引。
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{execFileSync}=require('node:child_process');
 const {root,query,value}=require('./local-db.cjs');
-const directory=path.join(root,'data/eval');fs.mkdirSync(directory,{recursive:true});
+const directory=path.join(root,'data/eval/rrf');fs.mkdirSync(directory,{recursive:true});
+const variants=[{name:'baseline',size:500,overlap:100,topK:10},{name:'size800',size:800,overlap:100,topK:10},
+ {name:'overlap0',size:500,overlap:0,topK:10},{name:'topk5',size:500,overlap:100,topK:5}];
 const planFile=path.join(directory,'stage3-plan.json');
 const previous=fs.existsSync(planFile)&&!process.argv.includes('--new')?JSON.parse(fs.readFileSync(planFile,'utf8')):null;
-if(previous?.experiments.length===5){console.log('Existing complete plan: '+planFile);process.exit(0);}
+if(previous?.experiments.length===variants.length){console.log('Existing complete plan: '+planFile);process.exit(0);}
 const stamp=new Date().toISOString().replace(/\D/g,'').slice(0,14);
 const jar=path.join(root,'target/DocuAgent-0.0.1-SNAPSHOT.jar');
 const java=process.env.JAVA_EXE||'E:/jdk17/bin/java.exe';
@@ -12,8 +14,6 @@ const cacheFile=path.join(directory,'embedding-cache.json');
 const cache=fs.existsSync(cacheFile)?JSON.parse(fs.readFileSync(cacheFile,'utf8')):{};
 const originalIndex=path.join(root,'data/vector-store.json');
 for(const v of Object.values(JSON.parse(fs.readFileSync(originalIndex,'utf8'))))cache[v.text]=v.embedding;
-const variants=[{name:'baseline',size:500,overlap:100,topK:10,rerank:false},{name:'size800',size:800,overlap:100,topK:10,rerank:false},
- {name:'overlap0',size:500,overlap:0,topK:10,rerank:false},{name:'topk5',size:500,overlap:100,topK:5,rerank:false},{name:'rerank',size:500,overlap:100,topK:10,rerank:true}];
 const text=fs.readFileSync(path.join(root,'eval/fixtures/隔离验收资料.txt'),'utf8');
 const sqlText=s=>"CONVERT(X'"+Buffer.from(s,'utf8').toString('hex')+"' USING utf8mb4)";
 async function embed(texts,stats){

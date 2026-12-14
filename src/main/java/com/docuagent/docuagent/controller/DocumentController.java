@@ -16,13 +16,18 @@ import java.io.IOException;
 @RestController
 @RequestMapping("/document")
 public class DocumentController {
-    @Autowired
-    private DocumentService documentService;
-    @GetMapping public Result<java.util.List<com.docuagent.docuagent.vo.DocumentSummaryVO>> list(@RequestParam Long courseId){return Result.success(documentService.list(courseId));}
-    @PostMapping("/upload")
-    public Result<DocumentUploadVO> upload(@RequestParam Long courseId,
-                                           @RequestParam("file") MultipartFile file) throws IOException{
-        return Result.success(documentService.uploadDocument(courseId, file));
+    @Autowired private DocumentService documentService;
+
+    @GetMapping
+    public Result<java.util.List<com.docuagent.docuagent.vo.DocumentSummaryVO>> list(
+            @RequestParam Long courseId) {
+        return Result.success(documentService.list(courseId));
     }
 
+    @PostMapping("/upload")
+    public Result<DocumentUploadVO> upload(
+            @RequestParam Long courseId, @RequestParam("file") MultipartFile file)
+            throws IOException {
+        return Result.success(documentService.uploadDocument(courseId, file));
+    }
 }

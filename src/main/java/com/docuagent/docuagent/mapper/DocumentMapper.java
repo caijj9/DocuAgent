@@ -5,6 +5,4 @@ import com.docuagent.docuagent.entity.Document;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
-public interface DocumentMapper extends BaseMapper<Document> {
-
-}
+public interface DocumentMapper extends BaseMapper<Document> {}

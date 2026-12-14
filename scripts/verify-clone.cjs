@@ -11,7 +11,7 @@ async function main(){
  for(const file of ['.local/application-secrets.properties','target/DocuAgent-0.0.1-SNAPSHOT.jar','data/vector-store.json'])assert.equal(fs.existsSync(path.join(target,file)),false,'clone不应携带本机私有状态：'+file);
  query(fs.readFileSync(path.join(target,'sql/init.sql'),'utf8').replace(/\bdocuagent\b/g,database));
  const logFile=path.join(path.dirname(target),'startup.log'),log=fs.openSync(logFile,'w');
- const app=spawn('cmd.exe',['/d','/s','/c','start.bat'],{cwd:target,env:{...process.env,DOCUAGENT_JAVA_HOME:'E:/jdk17',JAVA_HOME:'E:/jdk17',DB_PASSWORD:value('password'),DB_USER:value('username'),DB_URL:'jdbc:mysql://127.0.0.1:3306/'+database+'?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true',APP_PORT:'18083'},stdio:['ignore',log,log],windowsHide:true});
+ const app=spawn('cmd.exe',['/d','/s','/c','start.bat'],{cwd:target,env:{...process.env,DOCUAGENT_JAVA_HOME:'E:/jdk17',JAVA_HOME:'E:/jdk17',DB_PASSWORD:value('password'),DB_USER:value('username'),DB_URL:'jdbc:mysql://127.0.0.1:3306/'+database+'?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true',APP_PORT:'18083',DOCUAGENT_OPEN_BROWSER:'false'},stdio:['ignore',log,log],windowsHide:true});
  try{
   let ready=false;for(let i=0;i<180;i++){if(app.exitCode!==null)throw Error('启动脚本退出，见本机startup.log');try{const r=await fetch('http://127.0.0.1:18083/hello',{signal:AbortSignal.timeout(1000)});if((await r.json()).code===0){ready=true;break;}}catch{}await delay(1000);}
   assert.ok(ready,'新目录首次构建或启动超时');const initialCourses=await request('/course');assert.deepEqual(initialCourses,[]);

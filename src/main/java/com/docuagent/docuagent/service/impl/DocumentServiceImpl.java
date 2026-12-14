@@ -30,27 +30,39 @@ import java.util.stream.Collectors;
 public class DocumentServiceImpl implements DocumentService {
     private static final Set<String> ALLOWED_EXT =
             Set.of("pdf", "ppt", "pptx", "doc", "docx", "txt");
-    @Autowired
-    private DocumentMapper documentMapper;
-    @Autowired
-    private CourseMapper courseMapper;
-    @Autowired
-    private ChunkMapper chunkMapper;
-    @Autowired
-    private SimpleChunker simpleChunker;
-    @Autowired
-    private SimpleVectorStore vectorStore;
+    @Autowired private DocumentMapper documentMapper;
+    @Autowired private CourseMapper courseMapper;
+    @Autowired private ChunkMapper chunkMapper;
+    @Autowired private SimpleChunker simpleChunker;
+    @Autowired private SimpleVectorStore vectorStore;
+
     @Value("${docuagent.vector-store.path:data/vector-store.json}")
     private String storePath;
 
-    @Override public List<com.docuagent.docuagent.vo.DocumentSummaryVO> list(Long courseId){
-        if(courseId==null||courseId<1||courseMapper.selectById(courseId)==null)throw new BizException(CodeEnum.COURSE_NOT_FOUND);
-        return documentMapper.selectList(new LambdaQueryWrapper<Document>().eq(Document::getCourseId,courseId).orderByDesc(Document::getId))
-                .stream().map(d->new com.docuagent.docuagent.vo.DocumentSummaryVO(d.getId(),d.getOriginalName(),d.getStatus(),d.getCharCount())).toList();
+    @Override
+    public List<com.docuagent.docuagent.vo.DocumentSummaryVO> list(Long courseId) {
+        if (courseId == null || courseId < 1 || courseMapper.selectById(courseId) == null) {
+            throw new BizException(CodeEnum.COURSE_NOT_FOUND);
+        }
+        return documentMapper
+                .selectList(
+                        new LambdaQueryWrapper<Document>()
+                                .eq(Document::getCourseId, courseId)
+                                .orderByDesc(Document::getId))
+                .stream()
+                .map(
+                        d ->
+                                new com.docuagent.docuagent.vo.DocumentSummaryVO(
+                                        d.getId(),
+                                        d.getOriginalName(),
+                                        d.getStatus(),
+                                        d.getCharCount()))
+                .toList();
     }
 
     @Override
-    public synchronized DocumentUploadVO uploadDocument(Long courseId, MultipartFile file) throws IOException {
+    public synchronized DocumentUploadVO uploadDocument(Long courseId, MultipartFile file)
+            throws IOException {
         // 单机文件索引一次处理一份课件，避免并发保存覆盖；先确认课程存在。
         if (courseId == null || courseId < 1 || courseMapper.selectById(courseId) == null) {
             throw new BizException(CodeEnum.COURSE_NOT_FOUND);
@@ -59,10 +71,11 @@ public class DocumentServiceImpl implements DocumentService {
         // 同一课程下同名文件视为重复上传，直接拦住。
         // 否则会多出一条 document + 一整批 chunk + 一整批向量，
         // 检索时同一内容会占掉多个 Top-K 名额（还容易让人误以为是相似度算错了）
-        Long dup = documentMapper.selectCount(
-                new LambdaQueryWrapper<Document>()
-                        .eq(Document::getCourseId, courseId)
-                        .eq(Document::getOriginalName, file.getOriginalFilename()));
+        Long dup =
+                documentMapper.selectCount(
+                        new LambdaQueryWrapper<Document>()
+                                .eq(Document::getCourseId, courseId)
+                                .eq(Document::getOriginalName, file.getOriginalFilename()));
         if (dup > 0) {
             throw new BizException(CodeEnum.DOCUMENT_ALREADY_EXISTS);
         }
@@ -77,7 +90,10 @@ public class DocumentServiceImpl implements DocumentService {
         String ext = "";
         String text = "";
         if (originalName != null && originalName.contains(".")) {
-            ext = originalName.substring(originalName.lastIndexOf(".") + 1).toLowerCase();   // ← 转小写，PDF 也能过
+            ext =
+                    originalName
+                            .substring(originalName.lastIndexOf(".") + 1)
+                            .toLowerCase(); // ← 转小写，PDF 也能过
         }
 
         try {
@@ -93,9 +109,7 @@ public class DocumentServiceImpl implements DocumentService {
             document.setStoragePath("upload/" + courseId + "/" + fileName);
             document.setFileType(ext);
             TikaDocumentReader reader = new TikaDocumentReader(new FileSystemResource(saved));
-            text = reader.get().stream()
-                    .map(d -> d.getText())
-                    .collect(Collectors.joining("\n"));
+            text = reader.get().stream().map(d -> d.getText()).collect(Collectors.joining("\n"));
 
             // 解析出来了但一个字都没有 → 当失败处理（图片、空白文件、纯扫描件都会这样）
             // ⚠️ 这里故意抛 RuntimeException 而不是 BizException：
@@ -104,7 +118,6 @@ public class DocumentServiceImpl implements DocumentService {
             if (text.isBlank()) {
                 throw new RuntimeException("解析后没有内容（可能是图片或空白文件）");
             }
-
 
             document.setCharCount(text.length());
             document.setStatus("DONE");
@@ -119,65 +132,68 @@ public class DocumentServiceImpl implements DocumentService {
             log.error("课件解析失败：{}", originalName, e);
             document.setStatus("FAILED");
             document.setFailureReason(e.getMessage());
-            text = "解析失败：" + e.getMessage();      // 失败时也给前端一句能看的话
+            text = "解析失败：" + e.getMessage(); // 失败时也给前端一句能看的话
         }
 
-        documentMapper.insert(document);// ← 先落库，数据库生成的 id 才会回填
+        documentMapper.insert(document); // ← 先落库，数据库生成的 id 才会回填
         if ("DONE".equals(document.getStatus())) {
             document.setStatus("INDEXING");
             documentMapper.updateById(document);
             List<String> newVectorIds = new ArrayList<>();
             try {
 
-            List<String> chunks = simpleChunker.split(text);
+                List<String> chunks = simpleChunker.split(text);
 
-            List<Chunk> chunkList = new ArrayList<>();
+                List<Chunk> chunkList = new ArrayList<>();
 
-            for (int idx = 0; idx < chunks.size(); idx++) {
-                Chunk c = new Chunk();
-                c.setDocumentId(document.getId());
-                c.setChunkIndex(idx);
-                c.setContent(chunks.get(idx));
-                c.setCharCount(chunks.get(idx).length());
-                chunkMapper.insert(c);                          // ← 插完 c.getId() 才有值
-                chunkList.add(c);                               // ← ② 收集（此时 id 已回填）
-            }
+                for (int idx = 0; idx < chunks.size(); idx++) {
+                    Chunk c = new Chunk();
+                    c.setDocumentId(document.getId());
+                    c.setChunkIndex(idx);
+                    c.setContent(chunks.get(idx));
+                    c.setCharCount(chunks.get(idx).length());
+                    chunkMapper.insert(c); // ← 插完 c.getId() 才有值
+                    chunkList.add(c); // ← ② 收集（此时 id 已回填）
+                }
 
-            // ⚠️ 这里的 Document 必须是 Spring AI 的！
-            //    本文件第 6 行 import 的 Document 是你自己的实体，两者同名 →
-            //    只能写全限定名
-            List<org.springframework.ai.document.Document> aiDocs = new ArrayList<>();
+                // ⚠️ 这里的 Document 必须是 Spring AI 的！
+                //    本文件第 6 行 import 的 Document 是你自己的实体，两者同名 →
+                //    只能写全限定名
+                List<org.springframework.ai.document.Document> aiDocs = new ArrayList<>();
 
-            for (Chunk c : chunkList) {
-                Map<String, Object> meta = Map.of(
-                        "courseId",   courseId,
-                        "documentId", document.getId(),
-                        "chunkId",    c.getId()
-                );
-                aiDocs.add(new org.springframework.ai.document.Document(
-                        String.valueOf(c.getId()), c.getContent(), meta));
-                newVectorIds.add(String.valueOf(c.getId()));
-            }
+                for (Chunk c : chunkList) {
+                    Map<String, Object> meta =
+                            Map.of(
+                                    "courseId", courseId,
+                                    "documentId", document.getId(),
+                                    "chunkId", c.getId());
+                    aiDocs.add(
+                            new org.springframework.ai.document.Document(
+                                    String.valueOf(c.getId()), c.getContent(), meta));
+                    newVectorIds.add(String.valueOf(c.getId()));
+                }
 
-            // ⚠️ 硅基流动的 embedding 接口单批只能十几条（实测 16 条 OK、32 条就 400 / 20015），
-            //    不能一次把 40 多块全丢进去，这里自己按 10 条一批调，不依赖框架的分批策略
-            int batchSize = 10;
-            for (int i = 0; i < aiDocs.size(); i += batchSize) {
-                int end = Math.min(i + batchSize, aiDocs.size());
-                vectorStore.add(aiDocs.subList(i, end));
-                log.info("向量入库进度：{}/{}", end, aiDocs.size());
-            }
+                // ⚠️ 硅基流动的 embedding 接口单批只能十几条（实测 16 条 OK、32 条就 400 / 20015），
+                //    不能一次把 40 多块全丢进去，这里自己按 10 条一批调，不依赖框架的分批策略
+                int batchSize = 10;
+                for (int i = 0; i < aiDocs.size(); i += batchSize) {
+                    int end = Math.min(i + batchSize, aiDocs.size());
+                    vectorStore.add(aiDocs.subList(i, end));
+                    log.info("向量入库进度：{}/{}", end, aiDocs.size());
+                }
 
-            vectorStore.save(new File(storePath));        // 所有批次加完，最后落盘一次
+                vectorStore.save(new File(storePath)); // 所有批次加完，最后落盘一次
 
-            log.info("向量入库完成：{} 块", aiDocs.size());
-            document.setStatus("DONE");
-            documentMapper.updateById(document);
+                log.info("向量入库完成：{} 块", aiDocs.size());
+                document.setStatus("DONE");
+                documentMapper.updateById(document);
             } catch (Exception exception) {
                 // 失败课件不参与检索；删除本次已生成的部分向量，避免下次启动残留半批数据。
                 log.error("课件向量入库失败，documentId={}", document.getId(), exception);
                 try {
-                    if (!newVectorIds.isEmpty()) vectorStore.delete(newVectorIds);
+                    if (!newVectorIds.isEmpty()) {
+                        vectorStore.delete(newVectorIds);
+                    }
                     vectorStore.save(new File(storePath));
                 } catch (Exception cleanup) {
                     log.error("向量清理失败，documentId={}", document.getId(), cleanup);

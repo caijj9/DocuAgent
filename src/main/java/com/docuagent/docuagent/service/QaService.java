@@ -5,5 +5,6 @@ import com.docuagent.docuagent.vo.StudyViews.*;
 
 public interface QaService {
     Qa ask(Ask request);
+
     AgentView agent(Ask request);
 }

@@ -40,9 +40,10 @@ spring:
 
 # ============ 业务配置 ============
 docuagent:
+  frontend:
+    open-browser: ${DOCUAGENT_OPEN_BROWSER:true}
   qa:
     top-k: 10
-    rerank-enabled: false
   chunk:
     size: 500 # Unicode码点
     overlap: 0 # 本轮25题实测选择
@@ -56,7 +57,6 @@ docuagent:
     candidate-limit: 10
     rrf-k: 60
     fusion-enabled: false
-    rerank-enabled: false
 
 mybatis-plus:
   configuration:

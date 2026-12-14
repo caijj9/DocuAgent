@@ -3,7 +3,8 @@ const {root,query}=require('./local-db.cjs');
 const arg=(key,fallback)=>process.argv.find(a=>a.startsWith('--'+key+'='))?.slice(key.length+3)||fallback;
 const base=arg('base-url','http://127.0.0.1:18082'),label=arg('label','baseline');
 const validation=process.argv.includes('--validation'),runName=validation?'final':label;
-const plan=JSON.parse(fs.readFileSync(path.join(root,'data/eval/stage3-plan.json'),'utf8'));
+const evaluationDir=path.join(root,'data/eval/rrf');
+const plan=JSON.parse(fs.readFileSync(path.join(evaluationDir,'stage3-plan.json'),'utf8'));
 const experiment=plan.experiments.find(e=>e.name===label);if(!experiment)throw Error('实验配置不存在');
 const source=fs.readFileSync(path.join(root,'eval/questions-v2.json'),'utf8'),questions=JSON.parse(source).questions;
 const prices=JSON.parse(fs.readFileSync(path.join(root,'eval/prices.json'),'utf8'));
@@ -51,7 +52,7 @@ async function main(){
    row.refusalPassed=result.body.code===0&&/资料中没有相关内容/.test(answer)&&refs.length===0;
    row.passed=result.http===200&&row.scopePassed&&(q.refusal?row.refusalPassed:row.grounded);
    if(!q.refusal){
-    const probe=await call('/retrieval/search?'+new URLSearchParams({q:result.body.data?.rewrittenQuestion||q.resolvedQuestion||q.question,courseId,mode:'both',fusion:true,rerank:experiment.rerank,topK:3}));
+    const probe=await call('/retrieval/search?'+new URLSearchParams({q:result.body.data?.rewrittenQuestion||q.resolvedQuestion||q.question,courseId,mode:'both',fusion:true,topK:3}));
     row.retrievalTop3Passed=probe.body.code===0&&citations(q.checks,probe.body.data||[],'content');row.retrievalTop3=probe.body.data;row.probeUsage=probe.usage;
    }
   }
@@ -77,6 +78,6 @@ async function main(){
  '用量：`'+JSON.stringify(totalUsage)+'`','',`总通过${summary.passed}/${summary.total}。`,'','|题号|类型|结果|耗时ms|说明|','|---|---|---|---|---|'];
  for(const r of rows)lines.push('|'+[r.id,r.type,r.passed?'PASS':'FAIL',r.elapsedMs,r.error||r.response?.rewrittenQuestion||r.scenario||''].map(x=>String(x).replace(/\|/g,'/')).join('|')+'|');
  lines.push('','明细：[results.json](results.json)，汇总：[summary.json](summary.json)。','');fs.writeFileSync(path.join(directory,'report.md'),lines.join('\n'));
- fs.mkdirSync(path.join(root,'data/eval'),{recursive:true});fs.writeFileSync(path.join(root,'data/eval/latest-'+runName+'.json'),JSON.stringify({directory,summary},null,2));console.log('RESULT '+JSON.stringify({label:runName,passed:summary.passed,retrieval:summary.retrieval,grounding:summary.grounding,tools:summary.tools,averageElapsedMs:summary.averageElapsedMs}));
+ fs.writeFileSync(path.join(evaluationDir,'latest-'+runName+'.json'),JSON.stringify({directory,summary},null,2));console.log('RESULT '+JSON.stringify({label:runName,passed:summary.passed,retrieval:summary.retrieval,grounding:summary.grounding,tools:summary.tools,averageElapsedMs:summary.averageElapsedMs}));
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1});

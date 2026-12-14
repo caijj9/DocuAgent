@@ -20,18 +20,14 @@ if not defined AI_API_KEY if not exist ".local\application-secrets.properties" (
   echo [ERROR] 请先按 README 配置 AI_API_KEY 和数据库密码。
   exit /b 1
 )
-if not exist "target\DocuAgent-0.0.1-SNAPSHOT.jar" (
-  echo [BUILD] 首次运行，正在构建应用...
-  where mvn.cmd >nul 2>nul
-  if errorlevel 1 (
-    call mvnw.cmd -DskipTests package
-  ) else (
-    call mvn.cmd -DskipTests package
-  )
-  if errorlevel 1 exit /b 1
+echo [BUILD] 正在构建应用及学习界面...
+where mvn.cmd >nul 2>nul
+if errorlevel 1 (
+  call mvnw.cmd -DskipTests package
+) else (
+  call mvn.cmd -DskipTests package
 )
-if not defined APP_PORT set "APP_PORT=18081"
-echo [START] http://localhost:%APP_PORT%/index.html
-echo [INFO] 关闭服务请按 Ctrl+C。数据库和Redis需预先启动。
+if errorlevel 1 exit /b 1
+echo [START] 正在启动 DocuAgent。关闭服务请按 Ctrl+C。
 "%JAVA_HOME%\bin\java.exe" -jar target\DocuAgent-0.0.1-SNAPSHOT.jar
 exit /b %errorlevel%

@@ -1,20 +1,21 @@
 const fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const {root}=require('./local-db.cjs');
+const evaluationDir=path.join(root,'data/eval/rrf');
 // 所有表格从真实结果导出；补算请求耗时用已保存targetElapsedMs，不重新请求模型或改写原始回答。
-for(const name of ['baseline','size800','overlap0','topk5','rerank','final']){
- const marker=path.join(root,'data/eval/latest-'+name+'.json'),run=JSON.parse(fs.readFileSync(marker,'utf8'));
+for(const name of ['baseline','size800','overlap0','topk5','final']){
+ const marker=path.join(evaluationDir,'latest-'+name+'.json'),run=JSON.parse(fs.readFileSync(marker,'utf8'));
  const rows=JSON.parse(fs.readFileSync(path.join(run.directory,'results.json'),'utf8'));
  run.summary.averageRequestMs=Math.round(rows.reduce((n,r)=>n+(r.targetElapsedMs??r.elapsedMs),0)/rows.length);
  fs.writeFileSync(marker,JSON.stringify(run,null,2));fs.writeFileSync(path.join(run.directory,'summary.json'),JSON.stringify(run.summary,null,2));
  const report=path.join(run.directory,'report.md');let md=fs.readFileSync(report,'utf8');if(!md.includes('|平均请求耗时|'))md=md.replace('|平均场景耗时|','|平均请求耗时|'+run.summary.averageRequestMs+' ms|\n|平均场景耗时|');fs.writeFileSync(report,md);
 }
 execFileSync(process.execPath,[path.join(root,'scripts/finalize-tuning.cjs')],{cwd:root,stdio:'inherit'});
-const final=JSON.parse(fs.readFileSync(path.join(root,'data/eval/latest-final.json'),'utf8')),s=final.summary;
+const final=JSON.parse(fs.readFileSync(path.join(evaluationDir,'latest-final.json'),'utf8')),s=final.summary;
 const runPath=path.relative(path.join(root,'eval'),final.directory).replace(/\\/g,'/');
 const rate=m=>`${m.passed}/${m.total}（${(100*m.passed/m.total).toFixed(1)}%）`;
 const table=['|指标|最终构建真实结果|','|---|---|',`|Top3检索完整覆盖|${rate(s.retrieval)}|`,`|资料内回答依据检查|${rate(s.grounding)}|`,`|工具调用正确率|${rate(s.tools)}|`,`|平均请求耗时|${s.averageRequestMs} ms|`,`|单场景估算成本|￥${s.estimatedCostPerCase.toFixed(8)}|`,`|应拒答通过|${rate(s.refusal)}|`,`|课程隔离通过|${rate(s.isolation)}|`].join('\n');
 const finalReport=fs.readFileSync(path.join(final.directory,'report.md'),'utf8').replace(/^# .*\n/,'').replace(/\]\((results|summary)\.json\)/g,']('+runPath+'/$1.json)');
-fs.appendFileSync(path.join(root,'eval/baseline-v2.md'),'\n## 最终构建复验\n\n所选组合保持不变，另修复了“不要调用工具/不要收藏”被误认成正向要求的问题。该修复不计入四组参数对比收益。\n\n'+table+'\n\n'+finalReport+'\n\n最终明细：['+runPath+'/results.json]('+runPath+'/results.json)。\n\n本次复验依据5/11，低于选择阶段的6/11；模型波动如实保留，不选择最高分覆盖最后一次结果。\n');
+fs.appendFileSync(path.join(root,'eval/baseline-v2.md'),'\n## 最终构建复验\n\n'+table+'\n\n'+finalReport+'\n\n最终明细：['+runPath+'/results.json]('+runPath+'/results.json)。\n');
 const readme=`# DocuAgent · 课程资料学习助手
 
 把课程资料变成一个可以追问、出题和批改的学习空间。答案带原文引用；资料没有给出的内容会拒答。面向本地单用户学习与演示。
@@ -25,11 +26,11 @@ const readme=`# DocuAgent · 课程资料学习助手
 
 - 按课程上传 PDF、Word、PPT、TXT，自动解析、分块、向量化并保存。
 - 根据当前课程回答，点击引用查看原文；支持最近6轮会话与指代替换。
-- 生成判断式单选和简答题，选择题本地判分，简答题保留部分分。
+- 按课件生成判断式单选题，提交后由后端直接判分。
 - 自动记录错题，重复请求幂等；手动收藏不增加答错次数。
 - 学习助手实际调用检索、答题记录查询和手动收藏三个工具。
 
-自动出题与解释需要结合课件复核。当前单选为二选一判断式，不是任意四选项生成器。
+题干依据课件原文，选项为「正确」和「错误」。
 
 ## 架构
 
@@ -66,7 +67,7 @@ SSE采用**校验后逐Unicode字符分段推送**：先完成生成与依据复
 
 ## 真实评测
 
-2026-10-22，固定25题，六类各至少3题；包括两门均有资料的隔离案例和3种工具失败情景。最终总通过 **${s.passed}/${s.total}**，失败未删除。
+本轮使用固定25题，包含两门均有资料的隔离案例和3种工具失败情景。最终通过 **${s.passed}/${s.total}**。
 
 ${table}
 
@@ -74,7 +75,7 @@ ${table}
 
 依据指标为保守自动规则：答案要点、引用原文锚点、符号对象与课程范围；不是完整语义准确率，跨块/数学字体还可能造成假阴性。详见[全量基线与最终复验](eval/baseline-v2.md)、[逐参数对照](eval/tuning-log.md)、[固定题集](eval/questions-v2.json)。
 
-最终参数：Unicode分块500、overlap=0，答疑TopK=10，重排关闭。本轮最有收益的是overlap，但这是当前课件与题集的单次对照结论。四组对照后选中组合曾为6/11，最终复验为5/11；没有用高分覆盖波动。仍有FIRST/FOLLOW、正则比较和跨文档引用等6题未通过。
+本轮配置为 Unicode 分块 ${s.parameters.size} 码点、重叠 ${s.parameters.overlap} 码点、答疑 TopK=${s.parameters.topK}。逐题结果见最终复验报告。
 
 ## 本地启动（Windows）
 
@@ -124,7 +125,7 @@ mvn package
 
 1. 创建课程，在“课程资料”上传课件，等待“可用于学习”。
 2. 在“课件答疑”提问，观察逐字显示；点击引用编号展开原文。
-3. 在“课件练习”选择知识点、题型和数量，生成题目。
+3. 在“课件练习”填写知识点和数量，生成判断式单选题。
 4. 提交答案，查看得分、已掌握和待巩固要点。
 5. 在“错题与收藏”查看记录，点“再练一次”继续练习。
 

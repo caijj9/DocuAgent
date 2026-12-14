@@ -39,25 +39,25 @@ async function qa(){
 }
 async function generate(){
   if(state.questions?.length){console.log('Reuse generated questions: '+state.questions.map(q=>q.id));return;}
-  const generated=await request('/question/generate',{courseId:1,count:5,type:'mixed',keyword:'词法分析器的三个作用、词法单元的模式和词素定义、词法单元属性、词法错误的恢复策略'});
-  assert.equal(generated.length,5);assert.ok(generated.some(q=>q.type==='short_answer'));assert.ok(generated.some(q=>q.type==='single_choice'));
+  const generated=await request('/question/generate',{courseId:1,count:5,keyword:'词法分析器的作用、词法单元的模式和词素定义、词法单元属性、词法错误的恢复策略'});
+  assert.equal(generated.length,5);assert.ok(generated.every(q=>q.type==='single_choice'&&q.options.length===2));
   state.questions=generated;save();record('questions',{questions:generated});console.log('Generated question IDs: '+generated.map(q=>q.id));
   for(const q of questions()){
     const source=query(`SELECT c.content FROM chunk c JOIN document d ON d.id=c.document_id WHERE c.id=${Number(q.sourceChunkId)} AND d.course_id=1 AND c.deleted=0 AND d.deleted=0;`);
     assert.ok(source.length>0);record('question-source',{questionId:q.id,stem:q.stem,answer:q.answer,keyPoints:JSON.parse(q.keyPoints),sourceChunkId:q.sourceChunkId,source});
   }
   const before=Number(query('SELECT COUNT(*) FROM question;'));
-  const response=await fetch('http://127.0.0.1:18081/question/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({courseId:1,count:11,type:'mixed'})});
+  const response=await fetch('http://127.0.0.1:18081/question/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({courseId:1,count:11})});
   assert.equal((await response.json()).code,400);assert.equal(Number(query('SELECT COUNT(*) FROM question;')),before);
   record('invalid-request',{countBefore:before,countAfter:before,businessCode:400});
 }
 async function answers(){
-  const all=questions().sort((a,b)=>(a.type==='single_choice'?-1:1)-(b.type==='single_choice'?-1:1));
+  const all=questions();
   if(state.initialWrong===undefined){state.initialWrong=countWrong();save();}
   if(!state.initialAnswersVerified){
   for(let i=0;i<all.length;i++){
-    const q=all[i],correct=i>=3;const points=JSON.parse(q.keyPoints);
-    const userAnswer=q.type==='single_choice'?(correct?q.answer:(q.answer==='A'?'B':'A')):(correct?q.answer+'\n'+points.join('\n'):'完全不知道，这是一段与课程无关的测试答案。');
+    const q=all[i],correct=i>=3;
+    const userAnswer=correct?q.answer:(q.answer==='A'?'B':'A');
     const result=await request('/answer/submit',{questionId:q.id,userAnswer,durationMs:1000,requestId:`s2-${state.runId}-initial-${q.id}`});
     assert.equal(result.isCorrect,correct);record('answer-initial',{questionId:q.id,expectedCorrect:correct,...result});
   }
@@ -76,17 +76,7 @@ async function answers(){
   const correctChoice=await request('/answer/submit',{questionId:repeat.id,userAnswer:repeat.answer,durationMs:1000,requestId:`s2-${state.runId}-choice-correct-${repeat.id}`});
   assert.equal(Number(correctChoice.score),10);assert.equal(correctChoice.isCorrect,true);assert.equal(wrongCount(repeat.id).wrongCount,2);
   record('choice-correct',{...correctChoice,wrong:wrongCount(repeat.id)});
-  const short=all.find(q=>q.type==='short_answer');assert.ok(short);
-  const points=JSON.parse(short.keyPoints);
-  for(const [name,userAnswer] of [['full',short.answer+'\n'+points.join('\n')],['partial',points[0]],['wrong','完全不知道，这是一段与课程无关的测试答案。']]){
-    const graded=await request('/answer/submit',{questionId:short.id,userAnswer,durationMs:1000,requestId:`s2-${state.runId}-${name}-grounded-${short.id}`});
-    if(name==='full')assert.equal(Number(graded.score),10);
-    if(name==='partial')assert.ok(Number(graded.score)>0&&Number(graded.score)<10,'部分分不合理');
-    if(name==='wrong')assert.equal(Number(graded.score),0);
-    record('short-'+name,{...graded});console.log('Short answer '+name+' score='+graded.score);
-  }
-  state.manualQuestionId=all.slice(3).find(q=>q.id!==short.id)?.id;
-  if(!state.manualQuestionId)state.manualQuestionId=all.at(-1).id;
+  state.manualQuestionId=all[3].id;
   save();
   const conflict=await fetch('http://127.0.0.1:18081/answer/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,userAnswer:'DIFFERENT'})});
   assert.equal((await conflict.json()).code,1104);

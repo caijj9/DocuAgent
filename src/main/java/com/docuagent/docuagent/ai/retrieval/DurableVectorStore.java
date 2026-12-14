@@ -12,11 +12,29 @@ import java.util.List;
 
 /** 文件型向量库的串行读写及原子落盘，防止文件被写到一半。 */
 public class DurableVectorStore extends SimpleVectorStore {
-    public DurableVectorStore(EmbeddingModel model) { super(SimpleVectorStore.builder(model)); }
-    @Override public synchronized void doAdd(List<Document> documents) { super.doAdd(documents); }
-    @Override public synchronized void doDelete(List<String> ids) { super.doDelete(ids); }
-    @Override public synchronized void doDelete(Filter.Expression filter) { super.doDelete(filter); }
-    @Override public synchronized List<Document> doSimilaritySearch(SearchRequest request) { return super.doSimilaritySearch(request); }
+    public DurableVectorStore(EmbeddingModel model) {
+        super(SimpleVectorStore.builder(model));
+    }
+
+    @Override
+    public synchronized void doAdd(List<Document> documents) {
+        super.doAdd(documents);
+    }
+
+    @Override
+    public synchronized void doDelete(List<String> ids) {
+        super.doDelete(ids);
+    }
+
+    @Override
+    public synchronized void doDelete(Filter.Expression filter) {
+        super.doDelete(filter);
+    }
+
+    @Override
+    public synchronized List<Document> doSimilaritySearch(SearchRequest request) {
+        return super.doSimilaritySearch(request);
+    }
 
     @Override
     public synchronized void save(File file) {
@@ -25,12 +43,19 @@ public class DurableVectorStore extends SimpleVectorStore {
             Files.createDirectories(target.getParent());
             temporary = Files.createTempFile(target.getParent(), "vectors-", ".tmp");
             super.save(temporary.toFile());
-            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Files.move(
+                    temporary,
+                    target,
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException exception) {
             throw new IllegalStateException("向量索引保存失败", exception);
         } finally {
             if (temporary != null) {
-                try { Files.deleteIfExists(temporary); } catch (IOException ignored) { }
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException ignored) {
+                }
             }
         }
     }

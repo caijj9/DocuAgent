@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 public class Document {
     @TableId(type = IdType.AUTO)
     private Long id;
+
     private Long courseId;
     private String originalName;
     private String storagePath;
@@ -20,5 +21,4 @@ public class Document {
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
     private Integer deleted;
-
 }

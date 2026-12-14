@@ -15,10 +15,9 @@ public record RetrievalHitVO(
         String documentName,
         Double score,
         String content,
-        String scoreType,
-        Double rerankScore
-) {
-    public RetrievalHitVO(Long chunkId, Long documentId, String documentName, Double score, String content) {
-        this(chunkId, documentId, documentName, score, content, "vector_cosine", null);
+        String scoreType) {
+    public RetrievalHitVO(
+            Long chunkId, Long documentId, String documentName, Double score, String content) {
+        this(chunkId, documentId, documentName, score, content, "vector_cosine");
     }
 }

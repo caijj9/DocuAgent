@@ -5,12 +5,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.validation.BindException;                        // ← 改
-import org.springframework.web.servlet.resource.NoResourceFoundException;   // ← 改
+import org.springframework.validation.BindException; // ← 改
+import org.springframework.web.servlet.resource.NoResourceFoundException; // ← 改
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import jakarta.validation.ConstraintViolationException;
-
 
 @Slf4j
 @RestControllerAdvice
@@ -21,15 +20,17 @@ public class GlobalExceptionHandler {
         log.warn("业务异常：code={}, msg={}", e.getCode(), e.getMessage());
         return new Result<>(e.getCode(), e.getMessage(), null);
     }
+
     /**
      * 参数校验失败 → 400
      * MethodArgumentNotValidException 继承自 BindException，所以这一个能挡两种。
      */
     @ExceptionHandler(BindException.class)
     public Result<Void> handleBindException(BindException e) {
-        String msg = (e.getBindingResult().getFieldError() != null)
-                ? e.getBindingResult().getFieldError().getDefaultMessage()
-                : "参数校验失败";
+        String msg =
+                (e.getBindingResult().getFieldError() != null)
+                        ? e.getBindingResult().getFieldError().getDefaultMessage()
+                        : "参数校验失败";
         log.warn("参数校验失败：{}", msg);
         return new Result<>(400, msg, null);
     }
